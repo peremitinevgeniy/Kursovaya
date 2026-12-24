@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Validator LMS</title>
+</head>
+<body>
+    <h1>Сервис проверки ответов LMS</h1>
+
+    <h2>Проверка ответа студента</h2>
+
+    <form id="validatorForm">
+
+        <label>Тип вопроса:</label>
+        <select id="question_type">
+            <option value="single">Single — один вариант</option>
+            <option value="multiple">Multiple — несколько вариантов</option>
+            <option value="text">Text — текстовый ответ</option>
+        </select>
+
+        <br><br>
+
+        <div id="singleFields">
+            <label>Правильный ответ:</label>
+            <input type="text" id="singleCorrect">
+
+            <br><br>
+
+            <label>Ответ студента:</label>
+            <input type="text" id="singleStudent">
+        </div>
+
+        <div id="multipleFields" style="display:none">
+            <label>Правильные варианты (каждый с новой строки):</label>
+            <br>
+            <textarea id="multiCorrect"></textarea>
+
+            <br><br>
+
+            <label>Ответы студента (каждый с новой строки):</label>
+            <br>
+            <textarea id="multiStudent"></textarea>
+        </div>
+
+        <div id="textFields" style="display:none">
+            <label>Правильный ответ:</label>
+            <input type="text" id="textCorrect">
+
+            <br><br>
+
+            <label>Ответ студента:</label>
+            <input type="text" id="textStudent">
+        </div>
+
+        <br>
+
+        <button type="submit">Проверить ответ</button>
+
+    </form>
+
+    <h3 id="result"></h3>
+
+    <script>
+        const questionType = document.getElementById("question_type");
+
+        function updateForm() {
+            const type = questionType.value;
+
+            document.getElementById("singleFields").style.display =
+                type === "single" ? "block" : "none";
+
+            document.getElementById("multipleFields").style.display =
+                type === "multiple" ? "block" : "none";
+
+            document.getElementById("textFields").style.display =
+                type === "text" ? "block" : "none";
+        }
+
+        questionType.addEventListener("change", updateForm);
+
+        document.getElementById("validatorForm")
+            .addEventListener("submit", async function(event) {
+
+                event.preventDefault();
+
+                const type = questionType.value;
+
+                let correctAnswer;
+                let studentAnswer;
+
+                if (type === "single") {
+                    correctAnswer =
+                        document.getElementById("singleCorrect").value;
+
+                    studentAnswer =
+                        document.getElementById("singleStudent").value;
+                }
+
+                if (type === "multiple") {
+                    correctAnswer =
+                        document.getElementById("multiCorrect").value
+                            .split("\n").map(x => x.trim()).filter(x => x);
+
+                    studentAnswer =
+                        document.getElementById("multiStudent").value
+                            .split("\n").map(x => x.trim()).filter(x => x);
+                }
+
+                if (type === "text") {
+                    correctAnswer =
+                        document.getElementById("textCorrect").value;
+
+                    studentAnswer =
+                        document.getElementById("textStudent").value;
+                }
+
+                const data = {
+                    question_type: type,
+                    correct_answer: correctAnswer,
+                    student_answer: studentAnswer
+                };
+
+                try {
+                    const response = await fetch("/validate", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-API-Key": "dev-secret"
+                        },
+                        body: JSON.stringify(data)
+                    });
+
+                    const result = await response.json();
+
+                    document.getElementById("result").textContent =
+                        response.ok
+                            ? (result.is_correct
+                                ? "Ответ правильный! Балл: " + result.score
+                                : "Ответ неправильный. Балл: " + result.score)
+                            : "Ошибка: " + (result.error || response.status);
+
+                } catch (error) {
+                    document.getElementById("result").textContent =
+                        "Ошибка соединения с сервером";
+                }
+            });
+    </script>
+</body>
+</html>
